@@ -43,6 +43,9 @@ export function readableError(err) {
     err?.message,
   ].filter((m) => typeof m === "string" && m && !/could not coalesce error/i.test(m));
   let reason = candidates[0] || err?.shortMessage || err?.message || "Something went wrong";
+  if (/nonce too (high|low)|invalid block tag|Nonce mismatch/i.test(reason)) {
+    return "MetaMask still remembers transactions from an earlier run of the local chain (npm start always starts a fresh, empty chain). Fix: MetaMask → Settings → Advanced → Clear activity tab data, then try again. Do this once for each account you use.";
+  }
   if (/Failed to fetch|ECONNREFUSED|fetch failed|could not coalesce/i.test(reason)) {
     reason += " — MetaMask could not talk to the local chain. In MetaMask open the Hardhat Local network settings and check: RPC URL http://127.0.0.1:8545, Chain ID 31337.";
   }

@@ -34,8 +34,20 @@ export async function ensureNetwork(chainId) {
   }
 }
 
-export async function connectWallet(chainId) {
+/**
+ * @param chooseAccount true when the user clicks "Connect Wallet": opens MetaMask's account picker,
+ *        so accounts that were never connected to this site (e.g. a newly imported one) can be chosen.
+ */
+export async function connectWallet(chainId, { chooseAccount = false } = {}) {
   if (!hasWallet()) throw new Error("MetaMask not found. Install the MetaMask browser extension.");
+  if (chooseAccount) {
+    try {
+      await window.ethereum.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+    } catch (err) {
+      if (err?.code === 4001) throw err; // user closed the picker
+      /* wallet without the picker: fall back to eth_requestAccounts */
+    }
+  }
   await window.ethereum.request({ method: "eth_requestAccounts" });
   if (chainId) await ensureNetwork(chainId);
   // Create the provider after switching so ethers doesn't see a network change.

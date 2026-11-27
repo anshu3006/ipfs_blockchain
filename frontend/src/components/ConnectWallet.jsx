@@ -21,7 +21,7 @@ export default function ConnectWallet({ onLogin }) {
     setError(null);
     try {
       setStep(0);
-      const { signer, address } = await connectWallet(contractInfo?.chainId);
+      const { signer, address } = await connectWallet(contractInfo?.chainId, { chooseAccount: true });
       setStep(1);
       const { message } = await api.nonce(address);
       const signature = await signer.signMessage(message);

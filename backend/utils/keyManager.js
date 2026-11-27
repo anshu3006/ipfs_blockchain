@@ -14,12 +14,13 @@ const { encrypt, decrypt } = require("../services/encryptionService");
 const STORE = path.join(__dirname, "..", "data", "keys.json");
 const PREFIX = "filekey:";
 
+// MASTER_KEY: 64 hex characters (what `npm run setup` writes), or any random string of at least
+// 32 characters (e.g. Render's "Generate value"), which is turned into a 32-byte key with SHA-256.
 function masterKey() {
-  const hex = process.env.MASTER_KEY || "";
-  if (!/^[0-9a-fA-F]{64}$/.test(hex)) {
-    throw new Error("MASTER_KEY must be 64 hex characters (run `npm run setup`)");
-  }
-  return Buffer.from(hex, "hex");
+  const value = process.env.MASTER_KEY || "";
+  if (/^[0-9a-fA-F]{64}$/.test(value)) return Buffer.from(value, "hex");
+  if (value.length >= 32) return require("crypto").createHash("sha256").update(value).digest();
+  throw new Error("MASTER_KEY must be 64 hex characters or a random string of 32+ characters (run `npm run setup`)");
 }
 
 // ---------------------------------------------------------------- stores
