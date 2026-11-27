@@ -1,0 +1,40 @@
+# Render Blueprint for the backend API (free plan). In Render: New + -> Blueprint -> pick this repo.
+# Values marked `sync: false` are asked for when you create the Blueprint (see docs/DEPLOYMENT.md).
+services:
+  - type: web
+    name: secure-ipfs-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: CONTRACT_NETWORK
+        value: sepolia
+      - key: RPC_URL
+        sync: false # https://eth-sepolia.g.alchemy.com/v2/<key>
+      - key: FRONTEND_ORIGIN
+        sync: false # https://<your-app>.vercel.app
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: MASTER_KEY
+        sync: false # 64 hex chars: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+      - key: IPFS_MODE
+        value: pinata
+      - key: PINATA_JWT
+        sync: false
+      - key: PINATA_GATEWAY
+        sync: false # e.g. your-name.mypinata.cloud
+      - key: KEY_STORE
+        value: upstash # Render's disk is wiped on every deploy; keys must live elsewhere
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: LOG_CHUNK_SIZE
+        value: "2000"
