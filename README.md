@@ -11,6 +11,16 @@ AND/OR attribute policies with extra attributes such as Year (US-20) · on-chain
 live countdowns for time-limited access (US-25) · audit log CSV/JSON export (US-33) · transaction details (US-34) ·
 anomaly alerts (US-35) · ready to deploy on Sepolia + Pinata + Render + Vercel ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
+## Live demo
+
+| | Link |
+|---|---|
+| Website | https://secure-ipfs-storage.vercel.app |
+| Smart contract (Sepolia, Etherscan) | https://sepolia.etherscan.io/address/0x538489e25F90d1dF5E6f965B342015dF0A18430C |
+| Backend API health | https://secure-ipfs-backend.onrender.com/api/health |
+
+Connect MetaMask on the **Sepolia** test network. The backend runs on Render's free plan and sleeps when idle, so the first request after a break can take about 50 seconds.
+
 ## First-time setup
 
 Needs Node.js 18+ (22 recommended) and the MetaMask browser extension.
