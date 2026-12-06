@@ -28,15 +28,34 @@ function loadConfig() {
   return config;
 }
 
-function getContract() {
-  if (cached) return cached;
+function rpcUrls() {
+  return (process.env.RPC_URL || "http://127.0.0.1:8545")
+    .split(",")
+    .map((u) => u.trim())
+    .filter(Boolean);
+}
+
+function makeContract(url) {
   const { address, abi } = loadConfig();
-  const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || "http://127.0.0.1:8545", undefined, {
+  const provider = new ethers.JsonRpcProvider(url, undefined, {
     // Hardhat mines every 2 s; public RPCs rate-limit, so don't poll more than needed.
     pollingInterval: 4000,
   });
-  cached = new ethers.Contract(address, abi, provider);
+  return new ethers.Contract(address, abi, provider);
+}
+
+function getContract() {
+  if (cached) return cached;
+  cached = makeContract(rpcUrls()[0]);
   return cached;
+}
+
+// Extra endpoints (RPC_URL may list several, comma-separated) are only used to re-read event
+// logs when the main one cannot serve a block range.
+let backups = null;
+function logReaders() {
+  if (!backups) backups = rpcUrls().slice(1).map(makeContract);
+  return [getContract(), ...backups];
 }
 
 const provider = () => getContract().runner.provider;
@@ -232,56 +251,132 @@ function decodeArgs(fragment, values) {
 
 // Events are read once and cached; later calls only fetch new blocks. Public RPCs limit the
 // block range of eth_getLogs, so logs are read in chunks (LOG_CHUNK_SIZE, halved on error).
-const logCache = { lastBlock: null, entries: [], syncing: null };
+const logCache = { lastBlock: null, entries: [], syncing: null, gaps: [] };
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// "the range you asked for is too wide" -> halve the chunk. Anything else (a pruned node behind a
+// public endpoint, a rate limit, a hiccup) -> worth retrying, then worth trying another endpoint.
+const TOO_WIDE = /too large|too many results|more than|exceed|range|limit/i;
+function isTooWide(err) {
+  const msg = `${err?.error?.message || ""} ${err?.shortMessage || ""} ${err?.message || ""}`;
+  return TOO_WIDE.test(msg) && !/pruned|unavailable/i.test(msg);
+}
+
+/** Reads one block range, retrying and falling back to the other endpoints before giving up. */
+async function readLogs(from, to) {
+  let lastErr;
+  for (const contract of logReaders()) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await contract.queryFilter("*", from, to);
+      } catch (err) {
+        lastErr = err;
+        if (isTooWide(err)) throw Object.assign(err, { tooWide: true });
+        if (attempt < 2) await sleep(250 * 2 ** attempt);
+      }
+    }
+  }
+  throw lastErr;
+}
 const blockTimes = new Map();
 
 async function blockTime(blockNumber) {
   if (!blockTimes.has(blockNumber)) {
-    const block = await provider().getBlock(blockNumber);
+    let block = null;
+    let lastErr = null;
+    for (const reader of logReaders()) {
+      try {
+        block = await reader.runner.provider.getBlock(blockNumber);
+        if (block) break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (!block) throw lastErr || new Error(`Block ${blockNumber} not available`);
     blockTimes.set(blockNumber, new Date(block.timestamp * 1000).toISOString());
   }
   return blockTimes.get(blockNumber);
 }
 
+async function addEntries(logs) {
+  for (const log of logs) {
+    if (!log.fragment) continue;
+    logCache.entries.push({
+      event: log.fragment.name,
+      args: decodeArgs(log.fragment, log.args),
+      blockNumber: log.blockNumber,
+      txHash: log.transactionHash,
+      logIndex: log.index,
+      timestamp: await blockTime(log.blockNumber),
+    });
+  }
+}
+
+function sortEntries() {
+  logCache.entries.sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+}
+
 async function syncLogs() {
   if (logCache.syncing) return logCache.syncing;
   logCache.syncing = (async () => {
-    const contract = getContract();
     const latest = await provider().getBlockNumber();
     const start = loadConfig().deployBlock || 0;
     if (logCache.lastBlock === null || latest < logCache.lastBlock) {
       // first run, or the local chain was restarted
       logCache.lastBlock = start - 1;
       logCache.entries = [];
+      logCache.gaps = [];
       blockTimes.clear();
     }
+    // Ranges an endpoint could not serve earlier are retried first, so a temporary failure
+    // fills itself in on the next poll instead of leaving a hole in the audit log.
+    if (logCache.gaps.length) {
+      const pending = logCache.gaps.splice(0, logCache.gaps.length);
+      for (const [from, to] of pending) {
+        try {
+          await addEntries(await readLogs(from, to));
+        } catch {
+          logCache.gaps.push([from, to]);
+        }
+      }
+      sortEntries();
+    }
+
     let chunk = Number(process.env.LOG_CHUNK_SIZE) || 5000;
     let from = logCache.lastBlock + 1;
+    const startedAt = logCache.lastBlock;
+    const gapsBefore = logCache.gaps.length;
+    let read = 0;
+    let lastErr = null;
     while (from <= latest) {
       const to = Math.min(from + chunk - 1, latest);
       let logs;
       try {
-        logs = await contract.queryFilter("*", from, to);
+        logs = await readLogs(from, to);
       } catch (err) {
-        if (chunk > 10) {
+        if (err.tooWide && chunk > 10) {
           chunk = Math.floor(chunk / 2);
           continue;
         }
-        throw err;
+        // Keep the rest of the history usable: remember the range and carry on.
+        lastErr = err;
+        logCache.gaps.push([from, to]);
+        logCache.lastBlock = to;
+        from = to + 1;
+        continue;
       }
-      for (const log of logs) {
-        if (!log.fragment) continue;
-        logCache.entries.push({
-          event: log.fragment.name,
-          args: decodeArgs(log.fragment, log.args),
-          blockNumber: log.blockNumber,
-          txHash: log.transactionHash,
-          logIndex: log.index,
-          timestamp: await blockTime(log.blockNumber),
-        });
-      }
+      read++;
+      await addEntries(logs);
       logCache.lastBlock = to;
       from = to + 1;
+    }
+    // Nothing at all could be read: the endpoint is down, so say so instead of
+    // pretending the audit log is empty.
+    if (!read && lastErr) {
+      logCache.gaps.length = gapsBefore;
+      logCache.lastBlock = startedAt;
+      throw lastErr;
     }
   })();
   try {
@@ -375,6 +470,8 @@ async function status() {
       contract: address,
       deployBlock: deployBlock ?? null,
       explorerUrl: explorer ? `${explorer}/address/${address}` : null,
+      // block ranges the RPC endpoint could not serve yet; they are retried on every poll
+      historyGaps: logCache.gaps.length,
     };
   } catch (err) {
     return { connected: false, error: err.shortMessage || err.message };

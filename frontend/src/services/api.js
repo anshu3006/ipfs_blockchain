@@ -32,9 +32,21 @@ async function request(path, { method = "GET", body, raw = false } = {}) {
     } catch {
       /* not JSON */
     }
-    throw Object.assign(new Error(message), { status: res.status });
+    throw Object.assign(new Error(readable(message)), { status: res.status });
   }
   return raw ? res : res.json();
+}
+
+/** Turns a raw RPC/ethers error dump into one sentence a person can act on. */
+function readable(message) {
+  const m = String(message);
+  if (/pruned|history unavailable|missing trie node/i.test(m))
+    return "The blockchain node is missing part of its history right now. Retrying automatically — the data appears as soon as it answers.";
+  if (/rate limit|too many requests|429/i.test(m))
+    return "The blockchain node is rate-limiting us. Retrying automatically in a few seconds.";
+  if (/timeout|timed out|ETIMEDOUT|ECONNRESET|network error|could not coalesce|SERVER_ERROR|UNKNOWN_ERROR/i.test(m))
+    return "The blockchain node is not responding right now. Retrying automatically.";
+  return m.length > 220 ? m.slice(0, 200) + "…" : m;
 }
 
 function query(params) {

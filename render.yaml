@@ -16,7 +16,8 @@ services:
       - key: CONTRACT_NETWORK
         value: sepolia
       - key: RPC_URL
-        value: https://ethereum-sepolia-rpc.publicnode.com
+        # Several endpoints, comma-separated: the extras are used when one cannot serve a block range.
+        value: https://ethereum-sepolia-rpc.publicnode.com,https://sepolia.gateway.tenderly.co
       - key: LOG_CHUNK_SIZE
         value: "2000"
       # Bearer tokens (no cookies), so allowing any origin is safe; set your Vercel URL to lock it down
