@@ -1516,3 +1516,9 @@ html:not(.has-cursor) .cursor-dot, html:not(.has-cursor) .cursor-ring { display:
 .manage-panel { scroll-margin-top: 84px; }
 .shell label input, .shell label select { font: 400 0.95rem "Inter", system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink); margin-top: 0.3rem; }
 .shell label .btn { font: 600 0.85rem "Inter", system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+
+/* promise strip (replaces the old tech-stack marquee) */
+.logo-strip { font-size: 1.05rem; letter-spacing: -0.01em; }
+.logo-item { gap: 2.4rem; padding-right: 2.4rem; }
+.logo-strip .plus { font-size: 0.8em; color: #b4b4b4; transform: translateY(-1px); }
+.marquee { animation-duration: 46s; }

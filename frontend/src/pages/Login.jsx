@@ -83,15 +83,22 @@ export default function Login({ onLogin }) {
       <div className="proof-wrap"><LiveProof /></div>
       </div>
 
-      {/* LOGO STRIP: scrolls sideways forever */}
-      <div className="logo-strip" aria-label="Built with">
+      {/* PROMISE STRIP: scrolls sideways forever */}
+      <div className="logo-strip" aria-label="What SecureIPFS does">
         <div className="marquee">
           {[0, 1].map((copy) => (
             <div className="marquee-group" key={copy} aria-hidden={copy === 1}>
-              {["Ethereum", "IPFS", "Pinata", "MetaMask", "Solidity", "React", "Sepolia", "AES-256"].map((name) => (
-                <span key={name} className="logo-item">
-                  {name}
-                  <span className="plus">+</span>
+              {[
+                "Encrypted before it leaves your browser",
+                "No passwords — just your wallet",
+                "You decide who can open it",
+                "Every access is written to the chain",
+                "Revoke in one transaction",
+                "A record nobody can edit",
+              ].map((line) => (
+                <span key={line} className="logo-item">
+                  {line}
+                  <span className="plus">✦</span>
                 </span>
               ))}
             </div>
