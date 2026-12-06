@@ -864,7 +864,7 @@ body { background-position: 0 calc(var(--scroll) * -0.25px), 0 calc(var(--scroll
 [data-reveal].in-view { opacity: 1; transform: none; }
 
 /* hero: visual moves slower than the text, vault bobs gently */
-.parallax-slow { transform: translateY(calc(var(--scroll) * 0.12px)); will-change: transform; }
+.parallax-slow { transform: translateY(min(calc(var(--scroll) * 0.12px), 44px)); will-change: transform; }
 .float-loop { animation: floaty 6s ease-in-out infinite; display: grid; place-items: center; width: 100%; }
 .float-loop svg { width: 78%; }
 @keyframes floaty { 50% { transform: translateY(-14px) rotate(-1.5deg); } }
@@ -1522,3 +1522,9 @@ html:not(.has-cursor) .cursor-dot, html:not(.has-cursor) .cursor-ring { display:
 .logo-item { gap: 2.4rem; padding-right: 2.4rem; }
 .logo-strip .plus { font-size: 0.8em; color: #b4b4b4; transform: translateY(-1px); }
 .marquee { animation-duration: 46s; }
+
+/* Stacked layout: the hero card's parallax must not drift over the live bar */
+@media (max-width: 1000px) {
+  .hero-visual.parallax-slow { transform: none !important; }
+  .proof-wrap { padding-top: 0.6rem; }
+}
