@@ -1,6 +1,6 @@
 // App component
 import { useCallback, useEffect, useState } from "react";
-import Navbar from "./components/Navbar";
+import AppShell from "./components/AppShell";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import UploadFile from "./pages/UploadFile";
@@ -15,6 +15,7 @@ import { api, setToken } from "./services/api";
 import { contractInfo, setSigner } from "./services/blockchain";
 import { connectWallet, connectedAccount, onWalletChange } from "./utils/wallet";
 import { setChainOffset } from "./utils/time";
+import { BackgroundMotion, useScrollFx } from "./components/Motion";
 
 async function syncChainClock() {
   try {
@@ -45,6 +46,7 @@ function persist(session) {
 }
 
 export default function App() {
+  useScrollFx();
   const [session, setSession] = useState(null);
   const [page, setPage] = useState("dashboard");
   const [restoring, setRestoring] = useState(true);
@@ -114,8 +116,20 @@ export default function App() {
   // Switching account or network in MetaMask ends the session.
   useEffect(() => onWalletChange(() => logout()), [logout]);
 
-  if (restoring) return <div className="splash">Loading…</div>;
-  if (!session) return <Login onLogin={login} />;
+  if (restoring)
+    return (
+      <div className="splash">
+        <span className="splash-logo">SecureIPFS<span className="dot">.</span></span>
+        <span className="splash-bar" />
+      </div>
+    );
+  if (!session)
+    return (
+      <>
+        <BackgroundMotion />
+        <Login onLogin={login} />
+      </>
+    );
 
   const props = { session, counts, onNavigate: setPage, onProfileChanged: refreshProfile, onCountsChanged: refreshCounts };
   const pages = {
@@ -132,8 +146,10 @@ export default function App() {
 
   return (
     <>
-      <Navbar session={session} page={page} onNavigate={setPage} onLogout={logout} counts={counts} />
-      <main className="container">{pages[page]}</main>
+      <BackgroundMotion />
+      <AppShell session={session} page={page} onNavigate={setPage} onLogout={logout} counts={counts}>
+        {pages[page]}
+      </AppShell>
     </>
   );
 }

@@ -17,8 +17,7 @@ export default function Navbar({ session, page, onNavigate, onLogout, counts = {
   return (
     <header className="navbar">
       <div className="brand">
-        <span className="brand-mark" aria-hidden="true">⬢</span>
-        Secure IPFS Storage
+        SecureIPFS.
       </div>
       <nav className="tabs">
         {PAGES.filter((p) => !p.adminOnly || session.isAdmin).map((p) => (
@@ -39,7 +38,7 @@ export default function Navbar({ session, page, onNavigate, onLogout, counts = {
           {shortAddress(session.address)}
         </span>
         {session.isAdmin && <span className="badge badge-admin">Admin</span>}
-        <button className="btn btn-ghost btn-sm" onClick={onLogout}>
+        <button className="btn btn-primary btn-sm" onClick={onLogout}>
           Log out
         </button>
       </div>

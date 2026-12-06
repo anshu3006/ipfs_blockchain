@@ -46,8 +46,9 @@ export default function ConnectWallet({ onLogin }) {
           </li>
         ))}
       </ol>
-      <button className="btn btn-primary btn-lg" onClick={login} disabled={busy}>
-        {busy ? "Waiting for MetaMask…" : "Connect Wallet"}
+      <button className="btn btn-primary btn-arrow" onClick={login} disabled={busy}>
+        {busy ? "Waiting for MetaMask…" : "Connect wallet"}
+        <span className="arrow-dot" aria-hidden="true">↗</span>
       </button>
       {!hasWallet() && (
         <Notice notice={{ type: "error", text: "MetaMask not detected. Install the MetaMask extension and reload." }} />

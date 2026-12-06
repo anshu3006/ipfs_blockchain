@@ -9,6 +9,13 @@ import Countdown from "../components/Countdown";
 export default function DelegatedFiles() {
   const [files, setFiles] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+
+  // bring the manage panel into view when a file is picked
+  useEffect(() => {
+    if (selectedId === null) return;
+    const t = setTimeout(() => document.getElementById("manage-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    return () => clearTimeout(t);
+  }, [selectedId]);
   const [error, setError] = useState(null);
 
   const load = useCallback(() => {
@@ -50,7 +57,7 @@ export default function DelegatedFiles() {
       )}
 
       {selected && (
-        <div className="card">
+        <div className="card manage-panel" id="manage-panel">
           <div className="page-head">
             <h3>Manage #{selected.id} · {selected.name}</h3>
             <button className="btn btn-ghost btn-sm" onClick={() => setSelectedId(null)}>Close</button>
