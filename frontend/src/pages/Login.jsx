@@ -5,6 +5,7 @@ import Notice from "../components/Notice";
 import { contractInfo } from "../services/blockchain";
 import ParticleField from "../components/ParticleField";
 import { CountIn, IntroCurtain, LiveProof, useMagnetic } from "../components/Premium";
+import ThemeToggle from "../components/ThemeToggle";
 import { FillText, IconArc, useTilt } from "../components/ScrollBits";
 import { DashPath, DoodleBurst, DoodleSquiggle, DoodleStar, HeroVault, NetworkNodes, Waves } from "../components/Illustrations";
 
@@ -26,7 +27,7 @@ const FEATURES = [
   ["⚑", "Audit trail & alerts", "Export the history, inspect any transaction, flag suspicious activity."],
 ];
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, theme, onToggleTheme }) {
   const tiltRef = useTilt(8);
   useMagnetic();
   return (
@@ -42,7 +43,10 @@ export default function Login({ onLogin }) {
           <a href="#how">How it works</a>
           <a href="#features">Features</a>
         </nav>
-        <a className="btn btn-primary btn-sm" href="#top" data-magnetic>Connect</a>
+        <div className="nav-right">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          <a className="btn btn-primary btn-sm" href="#top" data-magnetic>Connect</a>
+        </div>
       </header>
 
       {/* HERO: particles swirl away from your cursor */}

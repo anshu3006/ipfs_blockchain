@@ -2,6 +2,7 @@
 // with breadcrumb, network status and the ⌘K command palette, and animated page changes.
 import { useEffect, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
+import ThemeToggle from "./ThemeToggle";
 import { shortAddress } from "../utils/wallet";
 import { contractInfo } from "../services/blockchain";
 
@@ -85,7 +86,7 @@ function CommandPalette({ open, onClose, items, onPick }) {
   );
 }
 
-export default function AppShell({ session, page, onNavigate, onLogout, counts = {}, children }) {
+export default function AppShell({ session, page, onNavigate, onLogout, counts = {}, theme, onToggleTheme, children }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -160,6 +161,7 @@ export default function AppShell({ session, page, onNavigate, onLogout, counts =
               <small>{role}{session.isAdmin ? " · Admin" : ""}</small>
             </div>
           </div>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} label />
           <button className="side-item" onClick={onLogout} title="Log out">
             <Icon name="logout" />
             <span className="side-text">Log out</span>

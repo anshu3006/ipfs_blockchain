@@ -16,6 +16,7 @@ import { contractInfo, setSigner } from "./services/blockchain";
 import { connectWallet, connectedAccount, onWalletChange } from "./utils/wallet";
 import { setChainOffset } from "./utils/time";
 import { BackgroundMotion, useScrollFx } from "./components/Motion";
+import { useTheme } from "./components/ThemeToggle";
 
 async function syncChainClock() {
   try {
@@ -47,6 +48,7 @@ function persist(session) {
 
 export default function App() {
   useScrollFx();
+  const [theme, toggleTheme] = useTheme();
   const [session, setSession] = useState(null);
   const [page, setPage] = useState("dashboard");
   const [restoring, setRestoring] = useState(true);
@@ -127,7 +129,7 @@ export default function App() {
     return (
       <>
         <BackgroundMotion />
-        <Login onLogin={login} />
+        <Login onLogin={login} theme={theme} onToggleTheme={toggleTheme} />
       </>
     );
 
@@ -147,7 +149,7 @@ export default function App() {
   return (
     <>
       <BackgroundMotion />
-      <AppShell session={session} page={page} onNavigate={setPage} onLogout={logout} counts={counts}>
+      <AppShell session={session} page={page} onNavigate={setPage} onLogout={logout} counts={counts} theme={theme} onToggleTheme={toggleTheme}>
         {pages[page]}
       </AppShell>
     </>
