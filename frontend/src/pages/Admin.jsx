@@ -12,6 +12,10 @@ export default function Admin({ session, onProfileChanged }) {
   const [notice, setNotice] = useState(null);
   const [lookup, setLookup] = useState("");
   const [found, setFound] = useState(null);
+  const [newAdmin, setNewAdmin] = useState("");
+  const [sure, setSure] = useState(false);
+  const [transferring, setTransferring] = useState(false);
+  const [transferNotice, setTransferNotice] = useState(null);
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
@@ -37,6 +41,28 @@ export default function Admin({ session, onProfileChanged }) {
       setNotice({ type: "error", text: err.message });
     } finally {
       setBusy(false);
+    }
+  }
+
+  // The contract has exactly one admin: this gives the role away, it does not add a second admin.
+  async function transfer(e) {
+    e.preventDefault();
+    const address = newAdmin.trim();
+    if (!ethers.isAddress(address)) return setTransferNotice({ type: "error", text: "Enter a valid wallet address (0x…)" });
+    if (address.toLowerCase() === session.address.toLowerCase()) return setTransferNotice({ type: "error", text: "This wallet is already the admin" });
+    if (!sure) return setTransferNotice({ type: "error", text: "Tick the box to confirm you understand" });
+    setTransferring(true);
+    setTransferNotice(null);
+    try {
+      await chain.transferAdmin(address);
+      setTransferNotice({ type: "success", text: `Admin role transferred to ${address}. This wallet is now an ordinary user.` });
+      setNewAdmin("");
+      setSure(false);
+      onProfileChanged(); // this wallet is no longer admin: the app leaves this page
+    } catch (err) {
+      setTransferNotice({ type: "error", text: err.message });
+    } finally {
+      setTransferring(false);
     }
   }
 
@@ -140,6 +166,26 @@ export default function Admin({ session, onProfileChanged }) {
           )}
         </form>
       </div>
+
+      <form className="card" onSubmit={transfer}>
+        <h3>Transfer the admin role</h3>
+        <p className="lead">
+          There is one admin at a time. Transferring makes the wallet below the admin and turns this wallet into an ordinary
+          user. Only the new admin can give it back.
+        </p>
+        <label className="field">
+          <span>New admin wallet address</span>
+          <input value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} placeholder="0x…" spellCheck={false} />
+        </label>
+        <label className="field">
+          <span>
+            <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> I checked the address and
+            understand this wallet will stop being admin
+          </span>
+        </label>
+        <button className="btn" disabled={transferring}>{transferring ? "Confirm in MetaMask…" : "Transfer admin role"}</button>
+        <Notice notice={transferNotice} onClose={() => setTransferNotice(null)} />
+      </form>
     </div>
   );
 }

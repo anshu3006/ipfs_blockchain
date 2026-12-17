@@ -77,6 +77,9 @@ function findEvent(receipt, name) {
 }
 
 export const chain = {
+  /** Hands the admin role to another wallet. The caller stops being admin. */
+  transferAdmin: (address) => send("transferAdmin", address),
+
   registerUser: (address, role, department, organization) =>
     send("registerUser", address, role, department, organization),
   /** extra = { year: "4", … } — extra attributes usable in AND/OR policies */
