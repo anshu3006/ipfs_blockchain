@@ -10,7 +10,7 @@ below are from the run on 17 December 2026.
 |---|---|---|---|
 | **Slither** 0.11.6 | Smart contract (`FileStorage.sol`), 102 detectors | 0 High · 6 Medium · 12 Low | Yes, on any High |
 | **Gitleaks** 8.21.2 | Keys and tokens in every commit of every branch | 15 commits scanned, no leaks | Yes, on any finding |
-| **npm audit** | Known vulnerabilities in our packages | 2 High, 1 Moderate, all in indirect packages | No (report only) |
+| **npm audit** | Known vulnerabilities in our packages | 2 High, 1 Moderate, all in indirect packages | Only on a Critical finding |
 | **Malware scan** (in the app) | Every uploaded file, before encryption | EICAR test file blocked | Blocks the upload |
 | **Tests** | Contract suite and backend unit tests | Backend: 12 of 12 passing. The contract suite runs in the workflow. | Yes |
 

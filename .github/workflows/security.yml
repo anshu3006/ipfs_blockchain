@@ -1,7 +1,7 @@
 # Security checks that run on every push and pull request.
 #   slither   - static analysis of the smart contract (fails on High findings)
 #   gitleaks  - looks for leaked keys and tokens in the whole git history (fails on any finding)
-#   npm-audit - known vulnerabilities in the packages we depend on (report only)
+#   npm-audit - known vulnerabilities in the packages we depend on (fails on Critical)
 #   tests     - contract and backend test suites, including the malware-scan tests
 name: Security
 
@@ -63,7 +63,6 @@ jobs:
   npm-audit:
     name: npm audit (dependencies)
     runs-on: ubuntu-latest
-    continue-on-error: true # report only: see docs/SECURITY_TESTING.md for the known findings
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +72,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm audit --omit=dev --audit-level=high
+      # Prints every finding; fails only on a Critical one. The known High findings (the ws
+      # package bundled with ethers, which this app never uses) are explained in docs/SECURITY_TESTING.md.
+      - run: npm audit --omit=dev --audit-level=critical
         working-directory: ${{ matrix.part }}
 
   tests:
