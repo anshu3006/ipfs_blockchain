@@ -1,6 +1,6 @@
 # Secure IPFS Storage
 
-**Live website: https://secure-ipfs-storage.vercel.app/**
+**Live website: https://ipfs-blockchain.vercel.app/**
 
 IPFS-based blockchain file sharing with wallet authentication and attribute-based access control (ABAC).
 
@@ -17,7 +17,7 @@ anomaly alerts (US-35) · ready to deploy on Sepolia + Pinata + Render + Vercel 
 
 | | Link |
 |---|---|
-| Website | https://secure-ipfs-storage.vercel.app |
+| Website | https://ipfs-blockchain.vercel.app |
 | Smart contract (Sepolia, Etherscan) | https://sepolia.etherscan.io/address/0x538489e25F90d1dF5E6f965B342015dF0A18430C |
 | Backend API health | https://secure-ipfs-backend.onrender.com/api/health |
 
