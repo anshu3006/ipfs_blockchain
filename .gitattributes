@@ -1,0 +1,2 @@
+# The commit hook is a shell script: keep Unix line endings on every platform
+scripts/hooks/pre-commit text eol=lf

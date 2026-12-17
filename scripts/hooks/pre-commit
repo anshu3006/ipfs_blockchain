@@ -1,0 +1,20 @@
+#!/bin/sh
+# Stops a commit that contains a key, token or password.
+# Switched on once per clone with `npm run hooks` in the project root.
+#
+# Uses Gitleaks when it is installed (winget install gitleaks / brew install gitleaks).
+# Without it, a small built-in check covers the most common kinds of secret.
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner -v . && exit 0
+  echo ""
+  echo "COMMIT BLOCKED by Gitleaks: a secret was found in the staged changes (see above)."
+else
+  node scripts/hooks/secret-check.js && exit 0
+  echo ""
+  echo "COMMIT BLOCKED: a secret was found in the staged changes (see above)."
+  echo "(Basic built-in check. Install Gitleaks for the full rule set.)"
+fi
+echo "Remove it from the file, run 'git add' again and commit. If the key is real and was"
+echo "ever pushed, replace it at the provider: deleting it from the file is not enough."
+exit 1

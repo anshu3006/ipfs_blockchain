@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const policy = require("../services/policyService");
 const { detect } = require("../services/anomalyService");
+const scanner = require("../services/malwareScanService");
 
 const CFG = { deniedCount: 3, deniedWindow: 600e3, probeFiles: 3, probeWindow: 1800e3, massCount: 5, massWindow: 300e3, rejectCount: 3 };
 const at = (min) => new Date(Date.UTC(2026, 10, 26, 10, 0) + min * 60e3).toISOString();
@@ -76,4 +77,42 @@ test("reports key compromise as info", () => {
   const [a] = detect([e], [], CFG);
   assert.equal(a.severity, "info");
   assert.deepEqual(a.fileIds, [4]);
+});
+
+test("malware scan blocks the EICAR test file and passes a clean one", async () => {
+  const bad = await scanner.scan(scanner.eicar());
+  assert.equal(bad.clean, false);
+  assert.equal(bad.engine, "builtin");
+  assert.equal(bad.signature, "EICAR-Test-File");
+  // also when the test string is buried inside other content
+  assert.equal((await scanner.scan(Buffer.concat([Buffer.from("report\n"), scanner.eicar(), Buffer.from("\nend")]))).clean, false);
+  const good = await scanner.scan(Buffer.from("lecture notes, unit 3"));
+  assert.equal(good.clean, true);
+  assert.deepEqual(good.engines, [{ name: "builtin", result: "clean" }]);
+});
+
+test("reads ClamAV replies", () => {
+  assert.deepEqual(scanner.parseClamReply("stream: OK\0"), { name: "clamav", result: "clean" });
+  assert.deepEqual(scanner.parseClamReply("stream: Win.Test.EICAR_HDB-1 FOUND\0"), { name: "clamav", result: "infected", signature: "Win.Test.EICAR_HDB-1" });
+  assert.equal(scanner.parseClamReply("INSTREAM size limit exceeded. ERROR").result, "error");
+});
+
+test("reads VirusTotal reports against the detection threshold", () => {
+  const report = (malicious, label) => ({ data: { attributes: { last_analysis_stats: { malicious }, popular_threat_classification: label && { suggested_threat_label: label } } } });
+  assert.equal(scanner.verdictFromVirusTotal(report(0), 3).result, "clean");
+  assert.equal(scanner.verdictFromVirusTotal(report(2), 3).result, "clean");
+  const hit = scanner.verdictFromVirusTotal(report(41, "trojan.agent/xyz"), 3);
+  assert.equal(hit.result, "infected");
+  assert.equal(hit.signature, "trojan.agent/xyz");
+});
+
+test("groups blocked uploads into one alert per wallet", () => {
+  const b = (address, min, name) => ({ address, name, size: 68, contentHash: "0xabc", engine: "builtin", signature: "EICAR-Test-File", timestamp: at(min) });
+  const alerts = scanner.toAlerts([b(A, 0, "a.txt"), b(A, 3, "b.txt"), b(B, 1, "c.txt")]);
+  assert.equal(alerts.length, 2);
+  const a = alerts.find((x) => x.subject === A);
+  assert.equal(a.type, "MALWARE_UPLOAD");
+  assert.equal(a.severity, "high");
+  assert.equal(a.count, 2);
+  assert.match(a.detail, /"b.txt" detected as EICAR-Test-File/);
 });

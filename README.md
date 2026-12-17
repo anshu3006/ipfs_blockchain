@@ -121,6 +121,15 @@ Register users with a **Year** on the Admin page first (e.g. #1 Student/CSE/Year
 
 Switch accounts in MetaMask between steps. The app logs you out automatically, so just click *Connect Wallet* again.
 
+## Security checks
+
+Every push is scanned by GitHub Actions (`.github/workflows/security.yml`): **Slither** on the smart contract,
+**Gitleaks** for leaked keys, **npm audit** for vulnerable packages, plus the test suites. Uploaded files are
+scanned for malware before they are encrypted. Results and how each finding was handled:
+[docs/SECURITY_TESTING.md](docs/SECURITY_TESTING.md).
+
+Run `npm run hooks` once after cloning to have every commit checked for secrets before it is created.
+
 ## Deploying online
 
 Sepolia (contract, visible on Etherscan) + Pinata (IPFS) + Upstash (key store) + Render (backend) + Vercel (frontend),

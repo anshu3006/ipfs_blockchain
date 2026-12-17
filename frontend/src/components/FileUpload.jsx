@@ -1,5 +1,5 @@
 // FileUpload component
-// 1) backend encrypts + adds to IPFS  2) user registers CID + policy on-chain from MetaMask.
+// 1) backend scans for malware, encrypts + adds to IPFS  2) user registers CID + policy on-chain from MetaMask.
 import { useRef, useState } from "react";
 import { chain } from "../services/blockchain";
 import { uploadToIpfs, isMockCid } from "../services/ipfs";
@@ -7,6 +7,13 @@ import PolicyBuilder, { validateGroups } from "./PolicyBuilder";
 import Notice from "./Notice";
 import { describeGroups, groupsToRules } from "../utils/policy";
 import { txUrl } from "../utils/explorer";
+
+// The EICAR anti-virus test file: harmless text that every scanner reports as a virus.
+// Built here in the browser because anti-virus software deletes it as soon as it is saved to disk.
+function eicarTestFile() {
+  const text = atob("WDVPIVAlQEFQWzRcUFpYNTQoUF4pN0NDKTd9JEVJQ0FS" + "LVNUQU5EQVJELUFOVElWSVJVUy1URVNULUZJTEUhJEgrSCo=");
+  return new File([text], "eicar-test-file.txt", { type: "text/plain" });
+}
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -80,21 +87,28 @@ export default function FileUpload({ defaultPolicy, onUploaded }) {
         ) : (
           <>
             <strong>Drop a file here or click to choose</strong>
-            <span className="muted">Up to 50 MB. It is encrypted (AES-256) before it reaches IPFS.</span>
+            <span className="muted">Up to 50 MB. It is scanned for malware, then encrypted (AES-256) before it reaches IPFS.</span>
           </>
         )}
       </label>
+      <p className="hint">
+        Want to see the malware scan work?{" "}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => pick(eicarTestFile())}>
+          Load a harmless test virus (EICAR)
+        </button>{" "}
+        then press Upload. It is rejected before anything is stored.
+      </p>
 
       <h4>Who can access it?</h4>
       <PolicyBuilder groups={groups} onChange={setGroups} />
 
       <ol className="steps steps-inline">
-        <li className={stage === "ipfs" ? "step-current" : stage === "chain" || result ? "step-done" : ""}>Encrypt &amp; store on IPFS</li>
+        <li className={stage === "ipfs" ? "step-current" : stage === "chain" || result ? "step-done" : ""}>Scan, encrypt &amp; store on IPFS</li>
         <li className={stage === "chain" ? "step-current" : result ? "step-done" : ""}>Record on blockchain (MetaMask)</li>
       </ol>
 
       <button className="btn btn-primary" disabled={!file || !!stage}>
-        {stage === "ipfs" ? "Encrypting & uploading…" : stage === "chain" ? "Confirm in MetaMask…" : "Upload file"}
+        {stage === "ipfs" ? "Scanning, encrypting & uploading…" : stage === "chain" ? "Confirm in MetaMask…" : "Upload file"}
       </button>
 
       <Notice notice={error && { type: "error", text: error }} onClose={() => setError(null)} />
@@ -107,6 +121,12 @@ export default function FileUpload({ defaultPolicy, onUploaded }) {
             <dd className="mono">{result.cid}{isMockCid(result.cid) && <span className="badge">local store</span>}</dd>
             <dt>SHA-256</dt>
             <dd className="mono">{result.contentHash}</dd>
+            {result.scan && (
+              <>
+                <dt>Malware scan</dt>
+                <dd>Clean · checked by {result.scan.engines.filter((e) => e.result !== "skipped").map((e) => e.name).join(", ") || "no engine (scan is off)"}</dd>
+              </>
+            )}
             <dt>Access rule</dt>
             <dd>{result.policyText}</dd>
             <dt>Transaction</dt>

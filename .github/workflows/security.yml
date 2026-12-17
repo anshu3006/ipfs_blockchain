@@ -1,0 +1,98 @@
+# Security checks that run on every push and pull request.
+#   slither   - static analysis of the smart contract (fails on High findings)
+#   gitleaks  - looks for leaked keys and tokens in the whole git history (fails on any finding)
+#   npm-audit - known vulnerabilities in the packages we depend on (report only)
+#   tests     - contract and backend test suites, including the malware-scan tests
+name: Security
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  slither:
+    name: Slither (smart contract)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: blockchain
+      - run: npx hardhat compile
+        working-directory: blockchain
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install slither-analyzer
+      - name: Run Slither
+        working-directory: blockchain
+        run: slither . --ignore-compile --filter-paths node_modules --fail-high --checklist > ../slither-report.md
+      - name: Show the report
+        if: always()
+        run: cat slither-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slither-report
+          path: slither-report.md
+
+  gitleaks:
+    name: Gitleaks (leaked secrets)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.21.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the whole history, not only the latest commit
+      - name: Install Gitleaks
+        run: curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+      - name: Scan every commit
+        run: ./gitleaks git --redact --no-banner -v --report-format json --report-path gitleaks-report.json .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+
+  npm-audit:
+    name: npm audit (dependencies)
+    runs-on: ubuntu-latest
+    continue-on-error: true # report only: see docs/SECURITY_TESTING.md for the known findings
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [backend, frontend, blockchain]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: ${{ matrix.part }}
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: blockchain
+      - run: npm test
+        working-directory: blockchain
+      - run: npm ci
+        working-directory: backend
+      - name: Backend unit tests
+        working-directory: backend
+        run: npm test
+        env:
+          JWT_SECRET: ci-only-not-a-real-secret
+          MASTER_KEY: "0000000000000000000000000000000000000000000000000000000000000000"

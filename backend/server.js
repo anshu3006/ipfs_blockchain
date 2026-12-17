@@ -12,6 +12,7 @@ const alertRoutes = require("./routes/alertRoutes");
 const keyManager = require("./utils/keyManager");
 const ipfsService = require("./services/ipfsService");
 const blockchainService = require("./services/blockchainService");
+const malwareScan = require("./services/malwareScanService");
 
 if (!process.env.JWT_SECRET || !process.env.MASTER_KEY) {
   console.error("JWT_SECRET / MASTER_KEY missing. Run `npm run setup` in backend/ first.");
@@ -39,6 +40,7 @@ app.get("/api/health", async (req, res) => {
     ipfs: await ipfsService.status(),
     blockchain: await blockchainService.status(),
     keyStore: keyManager.storeName(),
+    malwareScan: malwareScan.status(),
   });
 });
 

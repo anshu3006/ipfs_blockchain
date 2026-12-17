@@ -10,7 +10,8 @@ const encryption = require("../services/encryptionService");
 const ipfs = require("../services/ipfsService");
 const chain = require("../services/blockchainService");
 const keyManager = require("../utils/keyManager");
-const { parseFileId, decryptStored, sendFile } = require("./fileController");
+const scanner = require("../services/malwareScanService");
+const { parseFileId, decryptStored, sendFile, rejectInfected } = require("./fileController");
 
 const ROTATION_REASONS = ["Revocation", "KeyCompromise"];
 
@@ -109,6 +110,9 @@ async function uploadVersion(req, res, next) {
     if (contentHash === file.contentHash) {
       return res.status(409).json({ error: "This content is identical to the current version" });
     }
+    const verdict = await scanner.scan(plain, contentHash);
+    if (!verdict.clean) return rejectInfected(req, res, verdict, contentHash, "version");
+
     const key = encryption.generateKey();
     const cid = await ipfs.add(encryption.encrypt(plain, key), file.name + ".enc");
     await keyManager.saveKey(cid, key, req.user.address);

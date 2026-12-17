@@ -5,9 +5,10 @@ const chain = require("../services/blockchainService");
 const keyManager = require("../utils/keyManager");
 const anomaly = require("../services/anomalyService");
 const policyService = require("../services/policyService");
+const scanner = require("../services/malwareScanService");
 
 /**
- * Step 1 of upload: encrypt the file, add it to IPFS and keep its key.
+ * Step 1 of upload: scan the file for malware, encrypt it, add it to IPFS and keep its key.
  * The client then calls FileStorage.uploadFile(cid, name, contentHash, policy...) from MetaMask.
  */
 async function upload(req, res, next) {
@@ -21,6 +22,10 @@ async function upload(req, res, next) {
 
     const plain = req.file.buffer;
     const contentHash = encryption.sha256(plain);
+
+    const verdict = await scanner.scan(plain, contentHash);
+    if (!verdict.clean) return rejectInfected(req, res, verdict, contentHash, "upload");
+
     const key = encryption.generateKey();
     const encrypted = encryption.encrypt(plain, key);
 
@@ -33,10 +38,20 @@ async function upload(req, res, next) {
       name: req.file.originalname,
       size: plain.length,
       encryptedSize: encrypted.length,
+      scan: { clean: true, engines: verdict.engines },
     });
   } catch (err) {
     next(err);
   }
+}
+
+/** Refuses an infected upload and logs the attempt. Nothing reaches IPFS or the key store. */
+function rejectInfected(req, res, verdict, contentHash, endpoint) {
+  scanner.recordBlocked({ address: req.user.address, name: req.file.originalname, size: req.file.size, contentHash, verdict, endpoint });
+  return res.status(422).json({
+    error: `Upload blocked: malware detected (${verdict.signature}). The file was not stored.`,
+    malware: { signature: verdict.signature, engine: verdict.engine, contentHash },
+  });
 }
 
 /** Decrypts and returns the file only if the contract says this wallet may access it. */
@@ -170,4 +185,4 @@ function parseFileId(raw) {
   return id;
 }
 
-module.exports = { upload, download, getOne, delegates, grants, mine, shared, managed, parseFileId, decryptStored, sendFile };
+module.exports = { upload, download, getOne, delegates, grants, mine, shared, managed, parseFileId, decryptStored, sendFile, rejectInfected };
